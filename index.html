@@ -27,8 +27,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* header */
 header.top{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;backdrop-filter:blur(8px);background:rgba(255,255,255,.88)}
 .top-in{max-width:1200px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.brand{font-family:var(--serif);font-size:20px;font-weight:700;margin-right:auto}
-.brand small{display:block;font:500 12px var(--sans);color:var(--muted)}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.brand img{height:48px;width:auto;display:block}
+.brand small{font:500 13px var(--sans);color:var(--muted);padding-left:12px;border-left:1px solid var(--line)}
+#login .logo{height:64px;width:auto;max-width:100%;margin:0 0 10px -6px}
+@media(max-width:720px){.brand img{height:38px}.brand small{display:none}}
 .userbox{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 nav.tabs{max-width:1200px;margin:0 auto;padding:0 20px;display:flex;gap:4px;overflow-x:auto}
 nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap}
@@ -142,7 +145,7 @@ dialog::backdrop{background:rgba(29,43,58,.45)}
 <!-- LOGIN -->
 <section id="login" hidden>
   <div class="card">
-    <h1 style="font-size:26px;margin-bottom:4px">Apple Developer Academy UCB</h1>
+    <img class="logo" src="logo.png" alt="Universidade Católica de Brasília · Apple Developer Academy"><h1 style="font-size:24px;margin-bottom:4px">Apple Developer Academy UCB</h1>
     <p style="color:var(--muted);margin:0 0 18px">Controle de portaria</p>
     <div class="warn" id="noconn" hidden>Acesso não conectado: configure SUPABASE_URL e SUPABASE_ANON_KEY no início do script em index.html.</div>
     <form id="loginForm">
@@ -157,7 +160,7 @@ dialog::backdrop{background:rgba(29,43,58,.45)}
 <div id="app" hidden>
   <header class="top">
     <div class="top-in">
-      <div class="brand">Apple Developer Academy UCB<small>Controle de portaria</small></div>
+      <div class="brand"><img src="logo.png" alt="Universidade Católica de Brasília · Apple Developer Academy"><small>Controle de portaria</small></div>
       <div class="userbox"><span id="userName"></span><button class="btn ghost sm" id="logout">Sair</button></div>
     </div>
     <nav class="tabs" role="tablist" id="tabs">
@@ -204,7 +207,7 @@ let sb=null, user=null, tab='alunos';
 const S = { alunos:[], freq:[], vis:[], oco:[], aud:[] };
 const U = { // UI state
   busca:'', fData:today(), fTurma:null, oData:'', pData:today(), pTurma:'',
-  r:{ d1:today(), vi:monthsAgo(5), vf:today(), ai:monthsAgo(5), af:today(), ei:monthsAgo(0), ef:today(), oi:monthsAgo(0), of:today(), d6:today() }
+  r:{ d1:today(), vi:monthsAgo(5), vf:today(), ai:monthsAgo(5), af:today(), ei:monthsAgo(0), ef:today(), oi:monthsAgo(0), of:today(), d6:today(), fi:monthsAgo(5), ff:today() }
 };
 function monthsAgo(n){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-n); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-01`; }
 
@@ -494,6 +497,10 @@ function vRel(){
   let tp=0,tf=0;
   const am=monthsBetween(R.ai,R.af).map(k=>{ const rs=S.freq.filter(f=>monthKey(f.data)===k&&inRange(f.data,R.ai,R.af)); const f=rs.filter(r=>r.status==='falta').length; tf+=f; tp+=rs.length;
     const pct=rs.length?f/rs.length*100:0; return {x:brMonth(k),v:pct,label2:pct.toFixed(1)+'%',f,t:rs.length}; });
+  // faltas por aluno
+  const fm=monthsBetween(R.fi,R.ff);
+  const fal=S.alunos.map(a=>{ const c={}; let t=0; S.freq.forEach(f=>{ if(f.aluno_id===a.id&&f.status==='falta'&&inRange(f.data,R.fi,R.ff)){ const k=monthKey(f.data); c[k]=(c[k]||0)+1; t++; } }); return {a,c,t}; }).sort((x,y)=>y.t-x.t||x.a.nome.localeCompare(y.a.nome));
+  const faltaTotal=fal.reduce((n,x)=>n+x.t,0);
   // 4
   const entr=S.freq.filter(f=>inRange(f.data,R.ei,R.ef)).map(f=>({f,a:S.alunos.find(x=>x.id===f.aluno_id)})).filter(x=>x.a).sort((x,y)=>(y.f.data+(y.f.hora||'')).localeCompare(x.f.data+(x.f.hora||'')));
   // 5
@@ -512,6 +519,9 @@ function vRel(){
    ${am.length?chart(am,true):'<div class="empty">Período inválido.</div>'}
    <p style="color:var(--muted)">Faltas no período: <b>${tf}</b> de <b>${tp}</b> registros de presença (<b>${tp?(tf/tp*100).toFixed(1):'0.0'}%</b>)</p></div>
 
+  <div class="card"><h3>Faltas por aluno</h3><div class="row"><label class="f">Data inicial<input type="date" data-r="fi" value="${R.fi}"></label><label class="f">Data final<input type="date" data-r="ff" value="${R.ff}"></label><button class="btn" id="pdfF">Baixar PDF</button></div>
+   ${fal.length&&fm.length?`<table class="stack"><thead><tr><th>ID</th><th>Nome</th><th>Turma</th>${fm.map(k=>`<th>${brMonth(k)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${fal.map(({a,c,t})=>`<tr><td data-l="ID">${esc(a.id)}</td><td data-l="Nome">${esc(a.nome)}</td><td data-l="Turma">${esc(a.turma)}</td>${fm.map(k=>`<td data-l="${brMonth(k)}">${c[k]||0}</td>`).join('')}<td data-l="Total"><b>${t}</b></td></tr>`).join('')}</tbody></table><p style="color:var(--muted)">Total de faltas no período: <b>${faltaTotal}</b></p>`:'<div class="empty">Nenhum aluno cadastrado ou período inválido.</div>'}</div>
+
   <div class="card"><h3>Entrada de alunos</h3><div class="row"><label class="f">De<input type="date" data-r="ei" value="${R.ei}"></label><label class="f">Até<input type="date" data-r="ef" value="${R.ef}"></label><button class="btn" id="pdfE">Baixar PDF</button></div>
    ${entr.length?`<table class="stack"><thead><tr><th>ID</th><th>Nome</th><th>Turma</th><th>Situação</th><th>Data</th><th>Hora de entrada</th></tr></thead><tbody>${entr.map(({f,a})=>`<tr><td data-l="ID">${esc(a.id)}</td><td data-l="Nome">${esc(a.nome)}</td><td data-l="Turma">${esc(a.turma)}</td><td data-l="Situação">${f.status==='presente'?'Presente':'Ausente'}</td><td data-l="Data">${brDate(f.data)}</td><td data-l="Hora">${esc(f.hora||'—')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nenhum registro no período.</div>'}</div>
 
@@ -523,6 +533,8 @@ function vRel(){
 
   <div class="card"><h3>Registro de alterações</h3>${aud.length?`<table class="stack"><thead><tr><th>Usuário</th><th>Ação</th><th>Entidade</th><th>Detalhe</th><th>Data/hora</th></tr></thead><tbody>${aud.map(a=>`<tr><td data-l="Usuário">${esc(a.usuario)}</td><td data-l="Ação">${esc(a.acao)}</td><td data-l="Entidade">${esc(a.entidade)}</td><td data-l="Detalhe">${esc(a.detalhe||'')}</td><td data-l="Data/hora">${esc(fmtTS(a.criado_em))}</td></tr>`).join('')}</tbody></table><p style="color:var(--muted)">Últimas 200 alterações.</p>`:'<div class="empty">Nenhuma alteração registrada.</div>'}</div>`);
   $$('[data-r]').forEach(i=>i.onchange=()=>{ U.r[i.dataset.r]=i.value||today(); vRel(); });
+  $('#pdfF').onclick=()=>pdf('Faltas por aluno',`Período: ${brDate(R.fi)} a ${brDate(R.ff)}`,
+    [{head:['ID','Nome','Turma',...fm.map(brMonth),'Total'],rows:[...fal.map(({a,c,t})=>[a.id,a.nome,a.turma,...fm.map(k=>c[k]||0),t]),['','Total no período','',...fm.map(k=>fal.reduce((n,x)=>n+(x.c[k]||0),0)),faltaTotal]],w:[18,70,28,...fm.map(()=>16),16],num:3}],'faltas-por-aluno.pdf',{landscape:true});
   $('#pdfE').onclick=()=>pdf('Entrada de alunos',`Período: ${brDate(R.ei)} a ${brDate(R.ef)}`,
     [{head:['ID','Nome','Turma','Situação','Data','Hora'],rows:entr.map(({f,a})=>[a.id,a.nome,a.turma,f.status==='presente'?'Presente':'Ausente',brDate(f.data),f.hora||'—']),w:[22,60,30,24,26,18]}],'entrada-alunos.pdf');
   $('#pdfO').onclick=()=>{ const au=S.aud.filter(a=>inRange(a.criado_em.slice(0,10),R.oi,R.of)&&a.entidade==='ocorrência').reverse();
@@ -532,18 +544,24 @@ function vRel(){
 }
 function fmtTS(t){ const d=new Date(t); return isNaN(d)?'':d.toLocaleString('pt-BR'); }
 
-function pdf(title,sub,tables,file){
-  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'}); const L=15, W=180; let y=18;
-  const head=()=>{ doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text('Apple Developer Academy UCB',L,y); y+=6; doc.setFontSize(12); doc.text(title,L,y); y+=5; doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text(sub+'   |   Emitido em '+new Date().toLocaleString('pt-BR')+' por '+(user?.email||''),L,y); y+=8; };
-  head();
+let logoData=null;
+async function loadLogo(){ if(logoData) return logoData; try{ const b=await (await fetch('logo.png')).blob(); logoData=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);}); }catch(e){} return logoData; }
+async function pdf(title,sub,tables,file,opts={}){
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4',orientation:opts.landscape?'landscape':'portrait'});
+  const PW=doc.internal.pageSize.getWidth(), PH=doc.internal.pageSize.getHeight(), L=15, W=PW-30, BOT=PH-12; let y=12;
+  const logo=await loadLogo();
+  if(logo){ doc.addImage(logo,'PNG',L-4,y,56,14.05); y+=17; } else { doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text('Apple Developer Academy UCB',L,y+6); y+=10; }
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text(title,L,y); y+=5.5;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text(sub+'   |   Emitido em '+new Date().toLocaleString('pt-BR')+' por '+(user?.email||''),L,y); y+=4;
+  doc.setDrawColor(26,70,201); doc.setLineWidth(.5); doc.line(L,y,L+W,y); doc.setLineWidth(.2); y+=7;
   tables.forEach(t=>{
-    if(t.title){ if(y>260){doc.addPage();y=18;} doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text(t.title,L,y); y+=6; }
+    if(t.title){ if(y>BOT-25){doc.addPage();y=18;} doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.text(t.title,L,y); y+=6; }
     const scale=W/t.w.reduce((a,b)=>a+b,0), w=t.w.map(x=>x*scale);
     const drawRow=(cells,bold)=>{ doc.setFont('helvetica',bold?'bold':'normal'); doc.setFontSize(8.5);
       const lines=cells.map((c,i)=>doc.splitTextToSize(String(c??''),w[i]-2)); const h=Math.max(...lines.map(l=>l.length))*4+2;
-      if(y+h>285){ doc.addPage(); y=18; }
+      if(y+h>BOT){ doc.addPage(); y=18; }
       if(bold){ doc.setFillColor(238,241,247); doc.rect(L,y-4,W,h,'F'); }
-      let x=L; lines.forEach((l,i)=>{ doc.text(l,x+1,y); x+=w[i]; }); y+=h; doc.setDrawColor(226,222,213); doc.line(L,y-3.5,L+W,y-3.5); };
+      let x=L; lines.forEach((l,i)=>{ if(t.num!=null&&i>=t.num) doc.text(l,x+w[i]-1,y,{align:'right'}); else doc.text(l,x+1,y); x+=w[i]; }); y+=h; doc.setDrawColor(226,222,213); doc.line(L,y-3.5,L+W,y-3.5); };
     drawRow(t.head,true);
     if(!t.rows.length){ doc.setFont('helvetica','italic'); doc.text('Nenhum registro.',L+1,y); y+=6; }
     t.rows.forEach(r=>drawRow(r,false)); y+=6;

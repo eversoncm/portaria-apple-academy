@@ -207,7 +207,7 @@ let sb=null, user=null, tab='alunos';
 const S = { alunos:[], freq:[], vis:[], oco:[], aud:[] };
 const U = { // UI state
   busca:'', fData:today(), fTurma:null, oData:'', pData:today(), pTurma:'',
-  r:{ d1:today(), vi:monthsAgo(5), vf:today(), ai:monthsAgo(5), af:today(), ei:monthsAgo(0), ef:today(), oi:monthsAgo(0), of:today(), d6:today(), fi:monthsAgo(5), ff:today() }
+  r:{ d1:today(), vi:monthsAgo(5), vf:today(), ai:monthsAgo(5), af:today(), ei:monthsAgo(0), ef:today(), oi:monthsAgo(0), of:today(), d6:today(), fi:monthsAgo(5), ff:today(), ft:'' }
 };
 function monthsAgo(n){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-n); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-01`; }
 
@@ -499,7 +499,7 @@ function vRel(){
     const pct=rs.length?f/rs.length*100:0; return {x:brMonth(k),v:pct,label2:pct.toFixed(1)+'%',f,t:rs.length}; });
   // faltas por aluno
   const fm=monthsBetween(R.fi,R.ff);
-  const fal=S.alunos.map(a=>{ const c={}; let t=0; S.freq.forEach(f=>{ if(f.aluno_id===a.id&&f.status==='falta'&&inRange(f.data,R.fi,R.ff)){ const k=monthKey(f.data); c[k]=(c[k]||0)+1; t++; } }); return {a,c,t}; }).sort((x,y)=>y.t-x.t||x.a.nome.localeCompare(y.a.nome));
+  const fal=S.alunos.filter(a=>!R.ft||a.turma===R.ft).map(a=>{ const c={}; let t=0; S.freq.forEach(f=>{ if(f.aluno_id===a.id&&f.status==='falta'&&inRange(f.data,R.fi,R.ff)){ const k=monthKey(f.data); c[k]=(c[k]||0)+1; t++; } }); return {a,c,t}; }).sort((x,y)=>y.t-x.t||x.a.nome.localeCompare(y.a.nome));
   const faltaTotal=fal.reduce((n,x)=>n+x.t,0);
   // 4
   const entr=S.freq.filter(f=>inRange(f.data,R.ei,R.ef)).map(f=>({f,a:S.alunos.find(x=>x.id===f.aluno_id)})).filter(x=>x.a).sort((x,y)=>(y.f.data+(y.f.hora||'')).localeCompare(x.f.data+(x.f.hora||'')));
@@ -519,7 +519,7 @@ function vRel(){
    ${am.length?chart(am,true):'<div class="empty">Período inválido.</div>'}
    <p style="color:var(--muted)">Faltas no período: <b>${tf}</b> de <b>${tp}</b> registros de presença (<b>${tp?(tf/tp*100).toFixed(1):'0.0'}%</b>)</p></div>
 
-  <div class="card"><h3>Faltas por aluno</h3><div class="row"><label class="f">Data inicial<input type="date" data-r="fi" value="${R.fi}"></label><label class="f">Data final<input type="date" data-r="ff" value="${R.ff}"></label><button class="btn" id="pdfF">Baixar PDF</button></div>
+  <div class="card"><h3>Faltas por aluno</h3><div class="row"><label class="f">Data inicial<input type="date" data-r="fi" value="${R.fi}"></label><label class="f">Data final<input type="date" data-r="ff" value="${R.ff}"></label><label class="f">Turma<select data-r="ft"><option value="">Todas as turmas</option>${turmas().map(t=>`<option value="${esc(t)}" ${t===R.ft?'selected':''}>${esc(t)}</option>`).join('')}</select></label><button class="btn" id="pdfF">Baixar PDF</button></div>
    ${fal.length&&fm.length?`<table class="stack"><thead><tr><th>ID</th><th>Nome</th><th>Turma</th>${fm.map(k=>`<th>${brMonth(k)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${fal.map(({a,c,t})=>`<tr><td data-l="ID">${esc(a.id)}</td><td data-l="Nome">${esc(a.nome)}</td><td data-l="Turma">${esc(a.turma)}</td>${fm.map(k=>`<td data-l="${brMonth(k)}">${c[k]||0}</td>`).join('')}<td data-l="Total"><b>${t}</b></td></tr>`).join('')}</tbody></table><p style="color:var(--muted)">Total de faltas no período: <b>${faltaTotal}</b></p>`:'<div class="empty">Nenhum aluno cadastrado ou período inválido.</div>'}</div>
 
   <div class="card"><h3>Entrada de alunos</h3><div class="row"><label class="f">De<input type="date" data-r="ei" value="${R.ei}"></label><label class="f">Até<input type="date" data-r="ef" value="${R.ef}"></label><button class="btn" id="pdfE">Baixar PDF</button></div>
@@ -532,8 +532,8 @@ function vRel(){
    ${vdia.length?`<table class="stack"><thead><tr><th>Nome</th><th>Documento</th><th>Motivo</th><th>Destino</th><th>Entrada</th><th>Saída</th></tr></thead><tbody>${vdia.map(v=>`<tr><td data-l="Nome">${esc(v.nome)}</td><td data-l="Documento">${esc(v.documento)}</td><td data-l="Motivo">${esc(v.motivo||'')}</td><td data-l="Destino">${esc(v.destino||'')}</td><td data-l="Entrada">${esc(v.entrada||'')}</td><td data-l="Saída">${esc(v.saida||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nenhum visitante neste dia.</div>'}</div>
 
   <div class="card"><h3>Registro de alterações</h3>${aud.length?`<table class="stack"><thead><tr><th>Usuário</th><th>Ação</th><th>Entidade</th><th>Detalhe</th><th>Data/hora</th></tr></thead><tbody>${aud.map(a=>`<tr><td data-l="Usuário">${esc(a.usuario)}</td><td data-l="Ação">${esc(a.acao)}</td><td data-l="Entidade">${esc(a.entidade)}</td><td data-l="Detalhe">${esc(a.detalhe||'')}</td><td data-l="Data/hora">${esc(fmtTS(a.criado_em))}</td></tr>`).join('')}</tbody></table><p style="color:var(--muted)">Últimas 200 alterações.</p>`:'<div class="empty">Nenhuma alteração registrada.</div>'}</div>`);
-  $$('[data-r]').forEach(i=>i.onchange=()=>{ U.r[i.dataset.r]=i.value||today(); vRel(); });
-  $('#pdfF').onclick=()=>pdf('Faltas por aluno',`Período: ${brDate(R.fi)} a ${brDate(R.ff)}`,
+  $$('[data-r]').forEach(i=>i.onchange=()=>{ U.r[i.dataset.r]=i.dataset.r==='ft'?i.value:(i.value||today()); vRel(); });
+  $('#pdfF').onclick=()=>pdf('Faltas por aluno',`Período: ${brDate(R.fi)} a ${brDate(R.ff)}   |   Turma: ${R.ft||'Todas'}`,
     [{head:['ID','Nome','Turma',...fm.map(brMonth),'Total'],rows:[...fal.map(({a,c,t})=>[a.id,a.nome,a.turma,...fm.map(k=>c[k]||0),t]),['','Total no período','',...fm.map(k=>fal.reduce((n,x)=>n+(x.c[k]||0),0)),faltaTotal]],w:[18,70,28,...fm.map(()=>16),16],num:3}],'faltas-por-aluno.pdf',{landscape:true});
   $('#pdfE').onclick=()=>pdf('Entrada de alunos',`Período: ${brDate(R.ei)} a ${brDate(R.ef)}`,
     [{head:['ID','Nome','Turma','Situação','Data','Hora'],rows:entr.map(({f,a})=>[a.id,a.nome,a.turma,f.status==='presente'?'Presente':'Ausente',brDate(f.data),f.hora||'—']),w:[22,60,30,24,26,18]}],'entrada-alunos.pdf');
